@@ -162,11 +162,6 @@ docker run -p 8080:8080 user-service
 * Use Helm charts instead of raw YAML
 * GitOps (ArgoCD)
 
----
-
-# 👨‍💻 Author
-
-Suman Numrewar
 
 ---
 
