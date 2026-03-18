@@ -1,0 +1,25 @@
+openapi: 3.0.0
+info:
+  title: Deployment Portal API
+  version: 1.0
+
+paths:
+  /services:
+    post:
+      summary: Register a new microservice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ser
+                teamName:viceName:
+                  type: string
+                  type: string
+                repoUrl:
+                  type: string
+      responses:
+        200:
+          description: Service registered
