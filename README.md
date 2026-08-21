@@ -1,116 +1,114 @@
-# 🚀 User Metadata Service + Deployment Portal
+# User Metadata Service & Deployment Portal
 
-This repository contains two backend services built as part of an SRE / Platform Engineering assignment.
+![Java](https://img.shields.io/badge/Java-17-orange)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0-brightgreen)
+![Terraform](https://img.shields.io/badge/IaC-Terraform-844FBA)
+![Docker](https://img.shields.io/badge/Container-Docker-2496ED)
+![Status](https://img.shields.io/badge/Status-Active-success)
 
-The goal is to demonstrate both:
+Two complementary Spring Boot services that together demonstrate a small but realistic **Platform / Site Reliability Engineering (SRE)** stack: a resilient application service, and a self-service portal that automates onboarding new services onto that platform.
 
-* **Application-level reliability (User Service)**
-* **Platform automation (Deployment Portal)**
+## 🎯 Product Use Case
 
----
+Engineering teams that run more than a handful of microservices eventually hit the same two problems: individual services need to survive downstream failures gracefully, and *new* services take too long to onboard because every team reinvents CI/CD, cloud infrastructure, and Kubernetes manifests from scratch.
 
-# 📦 Project Structure
+This repository addresses both:
 
-```
-repo/
-├── user-metadata-service/     # Backend service (Spring Boot)
-├── deployment-portal/         # Platform automation service
-├── terraform/                 # Infrastructure as Code
-├── templates/                 # Generated YAML templates
-├── Jenkinsfile                # CI/CD pipeline
-└── README.md
-```
+- **`usermetadataservice`** shows how a single backend service should be built for production reliability — idempotent writes, retries with backoff, circuit breaking, and metrics/structured logging — using a simple user-profile API as the vehicle.
+- **`deploymentportal`** is a self-service internal developer platform (IDP): a developer submits a service name and team via one API call, and the portal provisions the AWS ECR repository, IAM role, Kubernetes deployment manifest, and CI/CD pipeline wiring needed to stand it up — turning a multi-day onboarding checklist into a single request.
 
----
+Together they're a compact reference for how a platform team can pair "make services resilient" with "make it fast to launch new services."
 
-# 🧩 Services Overview
+## ✨ Features
 
-## 1. User Metadata Service
+**User Metadata Service**
+- `POST /user` — create a user, with `Idempotency-Key` header support to safely handle retried requests
+- `GET /user/{id}` — fetch a user by ID
+- Circuit breaker and retry-with-backoff (Resilience4j) around downstream/database calls
+- Request-scoped metrics (success/failure/total counters) and structured, request-ID-tagged logging
 
-A resilient backend service to store and fetch user data.
+**Deployment Portal**
+- `POST /services` — register a new microservice by name, owning team, and repo URL
+- Automated provisioning of an AWS ECR repository and IAM role via Terraform
+- Generates Kubernetes deployment YAML and CI/CD pipeline configuration for the new service
 
-### Features
+## 🛠️ Tech Stack
 
-* Create user (`POST /user`)
-* Get user (`GET /user/{id}`)
-* Idempotency support (no duplicate requests)
-* Retry with exponential backoff
-* Circuit breaker for DB failures
-* Metrics tracking
-* Structured logging
+| Layer | Technology |
+|---|---|
+| Language / Framework | Java 17, Spring Boot |
+| Resilience | Resilience4j (Retry, Circuit Breaker) |
+| Persistence | H2 (dev), MySQL-ready |
+| Infrastructure as Code | Terraform (AWS ECR, IAM) |
+| Containerization | Docker |
+| CI/CD | Jenkins (`Jenkinsfile` included) |
 
----
-
-## 2. Deployment Portal Backend
-
-A self-service platform for developers to register new microservices.
-
-### Features
-
-* Register service (`POST /services`)
-* Automatically provisions:
-
-  * AWS ECR repository
-  * IAM role
-  * Kubernetes deployment YAML
-  * CI/CD pipeline configuration
-
----
-
-# 🛠️ Tech Stack
-
-* Java (Spring Boot)
-* Resilience4j (Retry, Circuit Breaker)
-* H2 / MySQL (DB)
-* Terraform (Infrastructure as Code)
-* Docker
-* Jenkins (CI/CD)
-
----
-
-# ▶️ How to Run
-
-## 1. User Service
+## 📁 Project Structure
 
 ```
-cd user-metadata-service
-mvn clean install
+UserDevService/
+├── usermetadataservice/     # Resilient user profile API (Spring Boot)
+│   ├── src/main/java/...    # Controller, service, repository, resilience & metrics
+│   └── postman-file/        # Postman collection for manual API testing
+├── deploymentportal/        # Self-service platform automation API
+│   ├── src/main/java/...    # Controller, provisioning service
+│   └── terraform/           # IaC for ECR + IAM provisioning
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Java 17+
+- Maven (or use the bundled `./mvnw`)
+- Terraform CLI (only needed to actually run the deployment portal's provisioning step)
+- Docker (optional, for containerized runs)
+
+### Run the User Metadata Service
+```bash
+cd usermetadataservice
+./mvnw clean install
+java -jar target/*.jar
+```
+Runs on `http://localhost:8080` with an in-memory H2 database by default.
+
+### Run the Deployment Portal
+```bash
+cd deploymentportal
+./mvnw clean install
 java -jar target/*.jar
 ```
 
-Runs on: `http://localhost:8080`
-
----
-
-## 2. Deployment Portal
-
-```
-cd deployment-portal
-mvn clean install
-java -jar target/*.jar
+### Run with Docker
+```bash
+cd usermetadataservice
+docker build -t user-metadata-service .
+docker run -p 8080:8080 user-metadata-service
 ```
 
----
+## 🔌 API Examples
 
-# 🧪 API Examples
-
-## Create User
-
-```
+**Create a user (idempotent)**
+```http
 POST /user
-Header: Idempotency-Key: 123
+Idempotency-Key: 123
+Content-Type: application/json
+
+{
+  "name": "Jane Doe",
+  "email": "jane@example.com"
+}
 ```
 
-## Get User
-
-```
+**Fetch a user**
+```http
 GET /user/{id}
 ```
 
-## Register Service
-
-```
+**Register a new service for onboarding**
+```http
 POST /services
+Content-Type: application/json
+
 {
   "serviceName": "order-service",
   "teamName": "payments",
@@ -118,60 +116,35 @@ POST /services
 }
 ```
 
----
+## ⚙️ Infrastructure (Terraform)
 
-# ⚙️ Infrastructure (Terraform)
+The deployment portal's provisioning step is backed by Terraform under `deploymentportal/terraform`:
 
-Terraform scripts will:
-
-* Create ECR repository
-* Create IAM role
-
-Run manually:
-
-```
-cd terraform
+```bash
+cd deploymentportal/terraform
 terraform init
 terraform apply
 ```
 
----
+This creates the ECR repository and IAM role for a newly registered service.
 
-# 🐳 Docker
+## 💡 Notes
 
-```
-docker build -t user-service .
-docker run -p 8080:8080 user-service
-```
+- H2 is used out of the box for simplicity and can be swapped for MySQL via `application.properties`.
+- The deployment portal currently generates raw Kubernetes YAML; Helm/ArgoCD support is a natural next step (see Roadmap).
 
----
+## 🗺️ Roadmap
 
-# 💡 Notes
+- [ ] JWT-based authentication on both services
+- [ ] Redis-backed idempotency store (replacing the in-memory one)
+- [ ] Prometheus & Grafana integration for metrics
+- [ ] Helm charts in place of raw generated YAML
+- [ ] GitOps-style delivery via ArgoCD
 
-* H2 is used for simplicity (in-memory DB)
-* Can be easily switched to MySQL
-* Deployment portal uses basic file generation (can be extended to Helm/ArgoCD)
+## 🤝 Contributing
 
----
+Issues and pull requests are welcome. Please open an issue describing the change before submitting a large PR.
 
-# 🚀 Future Improvements
+## 📝 License
 
-* Add authentication (JWT)
-* Use Redis for idempotency
-* Add Prometheus & Grafana
-* Use Helm charts instead of raw YAML
-* GitOps (ArgoCD)
-
-
----
-
-# ⭐ Summary
-
-This project demonstrates:
-
-* Reliable backend design
-* Resilience patterns (retry, circuit breaker)
-* Platform engineering mindset
-* Infrastructure automation
-
----
+No license file is currently included in this repository; all rights reserved by default unless a license is added.
